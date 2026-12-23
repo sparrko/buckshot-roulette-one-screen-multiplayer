@@ -138,6 +138,7 @@ func _reload_patched_scripts_deferred() -> void:
 		return
 	var patched_scripts := [
 		"res://multiplayer/scripts/MP_LobbyController.gd",
+		"res://multiplayer/scripts/MP_LobbyManager.gd",
 		"res://multiplayer/scripts/global scripts/MP_LobbyUI.gd",
 		"res://multiplayer/scripts/global scripts/MP_UserInstanceHandler.gd",
 		"res://multiplayer/scripts/global scripts/MP_RoundManager.gd",
@@ -515,7 +516,7 @@ func _patch_live_menu() -> void:
 				if mod_ver_node is Label:
 					var mod_ver : Label = mod_ver_node
 					mod_ver.name = "label_mod_version"
-					mod_ver.text = "one-screen-multiplayer 1.0.0 by sparrko"
+					mod_ver.text = "one-screen-multiplayer 1.0.1 by sparrko"
 					mod_ver.autowrap_mode = TextServer.AUTOWRAP_OFF
 					var base_fs : int = ver_lbl.get_theme_font_size("font_size")
 					if base_fs <= 0:

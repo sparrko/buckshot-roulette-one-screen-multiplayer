@@ -58,6 +58,8 @@ var previous_member_steamid_array = []
 var current_member_steamid_array = []
 var instances_to_delete = []
 func CheckLobbyMemberArray():
+	if has_node("/root/SingleDisplayMP") and get_node("/root/SingleDisplayMP").in_match:
+		return
 	#if GlobalSteam.STEAM_ID != GlobalSteam.HOST_ID: 
 	#	print("is not host. return from check lobby member array")
 	#	return
@@ -85,6 +87,8 @@ func CheckLobbyMemberArray():
 	intermediary.ingame_lobby_ui.UpdateUserList()
 
 func RemoveInstancesFromGame(instances_to_delete_array : Array):
+	if has_node("/root/SingleDisplayMP") and get_node("/root/SingleDisplayMP").in_match:
+		return
 	if !removing_instances: return
 	var socket_turn_to_check = 0
 	if instances_to_delete.size() == 0: print("instances to delete array is empty. returning"); return

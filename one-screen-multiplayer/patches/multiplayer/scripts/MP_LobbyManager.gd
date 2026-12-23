@@ -330,6 +330,8 @@ func check_version():
 		packets.send_p2p_packet_directly_to_host(GlobalSteam.STEAM_ID, packet)
 
 func _on_lobby_chat_update(this_lobby_id: int, change_id: int, making_change_id: int, chat_state: int) -> void:
+	if has_node("/root/SingleDisplayMP") and get_node("/root/SingleDisplayMP").phone_mode_enabled:
+		return
 	# Get the user who has made the lobby change
 	var changer_name: String = Steam.getFriendPersonaName(change_id)
 	
@@ -361,6 +363,8 @@ func _on_lobby_chat_update(this_lobby_id: int, change_id: int, making_change_id:
 
 var previous_host = 0
 func get_lobby_members() -> void:
+	if has_node("/root/SingleDisplayMP") and get_node("/root/SingleDisplayMP").phone_mode_enabled:
+		return
 	var temp_hostname = ""
 	var temp_hostid = 0
 	
@@ -412,6 +416,8 @@ func get_lobby_members() -> void:
 		lobby_ui.UpdatePlayerList()
 
 func _on_persona_change(this_steam_id: int, _flag: int) -> void:
+	if has_node("/root/SingleDisplayMP") and get_node("/root/SingleDisplayMP").phone_mode_enabled:
+		return
 	# Make sure you're in a lobby and this user is valid or Steam might spam your console log
 	if GlobalSteam.LOBBY_ID > 0:
 		if GlobalVariables.sending_lobby_change_alerts_to_console: print("A user (%s) had information change, update the lobby list" % this_steam_id)
