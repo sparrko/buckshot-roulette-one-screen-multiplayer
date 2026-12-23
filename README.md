@@ -6,6 +6,10 @@ Local multiplayer mod for Buckshot Roulette (2-4 players on one screen). The gam
 
 **Requirement:** the PC and all phones must be on the same local network (Wi-Fi / LAN).
 
+![Selecting items on the phone controller](docs/screenshot-items.jpg)
+
+![Choosing a target to shoot on the phone controller](docs/screenshot-target.jpg)
+
 ## How it works
 
 - Adds a local multiplayer lobby with a QR code and IP switcher.
