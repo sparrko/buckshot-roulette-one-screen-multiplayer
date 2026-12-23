@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Buckshot Roulette - Multiplayer</title>
+<style>
+  @font-face {
+    font-family: 'GameFont';
+    src: url('/fonts/EBGaramond.ttf') format('truetype');
+    font-weight: 400 800;
+    font-style: normal;
+    font-display: swap;
+  }
+  :root {
+    --bg: #050505;
+    --panel: #0c0c0c;
+    --panel2: #151515;
+    --border: #2c2c2c;
+    --red: #e53935;
+    --green: #4ade80;
+    --amber: #f59e0b;
+    --blue: #38bdf8;
+    --text: #eae7dc;
+    --muted: #8a877d;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100dvh; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: 'GameFont', Georgia, serif;
+  }
+  input, button { font-family: 'GameFont', Georgia, serif; }
+  .app {
+    max-width: 500px; width: 100%; height: 100dvh; margin: 0 auto;
+    padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow: hidden;
+  }
+  .card {
+    background: var(--panel); border: 1px solid var(--border);
+    padding: 10px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .grow { flex: 1; min-height: 0; }
+  .center-screen {
+    flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px;
+  }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 10px 12px; background: var(--panel); border: 1px solid var(--border);
+    flex-shrink: 0; min-height: 44px;
+  }
+  .topbar.my-turn { border-color: var(--green); background: #07160c; }
+  .topbar.grab { border-color: var(--amber); }
+  .topbar.danger { border-color: var(--red); }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--red); margin-right: 6px; flex-shrink: 0; }
+  .dot.ok { background: var(--green); }
+  .badge {
+    padding: 4px 10px; font-size: 13px; font-weight: 700; letter-spacing: 1px;
+    border: 1px solid var(--border); background: var(--panel2); flex-shrink: 0;
+  }
+  .badge.turn { border-color: var(--green); color: var(--green); background: #0c2b18; }
+  .badge.wait { border-color: var(--muted); color: var(--muted); }
+  .badge.grab { border-color: var(--amber); color: var(--amber); }
+  .badge.dead { border-color: var(--red); color: var(--red); }
+  .hp-bolts { display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; min-height: 20px; }
+  .hp-bolt { width: 14px; height: 20px; flex-shrink: 0; filter: drop-shadow(0 0 3px rgba(74, 222, 128, 0.45)); }
+  @keyframes boltBlink {
+    0%, 49.9% { opacity: 1; }
+    50%, 100% { opacity: 0; }
+  }
+  .hp-bolt.blink { animation: boltBlink 0.92s steps(1, end) infinite; }
+  .hp-dead { color: var(--red); font-size: 17px; font-weight: 700; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .lbl { font-size: 13px; color: var(--muted); letter-spacing: 0.8px; text-transform: uppercase; font-weight: 600; }
+  input[type=text] {
+    width: 100%; background: #000; color: var(--text); border: 1px solid #555;
+    padding: 13px 12px; font-size: 20px; letter-spacing: 1px;
+    outline: none; text-transform: uppercase; font-weight: 700;
+  }
+  input[type=text]:focus { border-color: var(--green); }
+  .btn {
+    width: 100%; padding: 13px 10px; font-size: 16px; font-weight: 700;
+    letter-spacing: 0.8px; text-transform: uppercase; cursor: pointer;
+    background: var(--panel2); color: var(--text); border: 1px solid #484848;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn:disabled { opacity: 0.35; pointer-events: none; }
+  .btn.red { background: #3b0d0d; border-color: var(--red); color: #fff; }
+  .btn.green { background: #0c2b18; border-color: var(--green); color: var(--green); }
+  .btn.amber { background: #2f1f06; border-color: var(--amber); color: var(--amber); }
+  .btn.sm { padding: 8px 10px; font-size: 13px; }
+  .grid8 {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px; align-content: center; flex: 1; min-height: 0;
+    width: 100%; max-width: 376px; margin: 0 auto;
+  }
+  .slot {
+    aspect-ratio: 1 / 1; width: 100%; height: auto;
+    background: #080808; border: 1px solid #262626;
+    padding: 4px; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 2px; text-align: center; cursor: pointer;
+    position: relative; overflow: hidden;
+  }
+  .slot.filled { border-color: #4c4c4c; background: #101010; }
+  .slot.selected { border-color: var(--green); background: #0f2417; }
+  .slot.selectable { border-color: var(--amber); background: #1c1406; }
+  .slot.disabled { opacity: 0.38; cursor: default; }
+  .slot.invalid { opacity: 0.48; border-color: #362626; }
+  .slot-num { position: absolute; top: 2px; left: 4px; font-size: 10px; color: #5c5a53; font-weight: 600; }
+  .slot-name { font-size: 11px; line-height: 1.05; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .item-img { width: 54%; height: 54%; max-width: 44px; max-height: 44px; object-fit: contain; pointer-events: none; }
+  .item-svg { width: 46%; height: 46%; max-width: 34px; max-height: 34px; display: none; pointer-events: none; }
+  .action-bar {
+    height: 50px; flex-shrink: 0; display: flex; align-items: center;
+    padding: 0 10px; background: #0a0a0a; border: 1px solid #242424;
+  }
+  .action-bar.active { background: #0d1d12; border-color: var(--green); }
+  .action-idle { width: 100%; text-align: center; color: var(--muted); font-size: 13px; }
+  .action-active { width: 100%; display: flex; align-items: center; gap: 6px; }
+  .action-name { flex: 1; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .opp-tabs { display: flex; gap: 6px; flex-shrink: 0; flex-wrap: nowrap; overflow: hidden; }
+  .opp-tab {
+    flex: 1; min-width: 0; padding: 8px 6px; font-size: 13px; font-weight: 700;
+    background: #101010; color: var(--muted); border: 1px solid #333;
+    cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: center;
+  }
+  .opp-tab.active { background: #0f2417; color: var(--green); border-color: var(--green); }
+  .target-list { display: flex; flex-direction: column; gap: 8px; flex: 1; justify-content: center; }
+  .target-btn {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 16px 14px; background: #131313; border: 1px solid #444;
+    color: var(--text); font-size: 18px; font-weight: 700;
+    cursor: pointer; width: 100%;
+  }
+  .target-btn.picked { border-color: var(--red); background: #310d0d; color: #fff; }
+  .players-list { display: flex; flex-direction: column; gap: 5px; }
+  .p-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 10px; background: #0a0a0a; border: 1px solid #242424; font-size: 15px; font-weight: 600;
+  }
+  .p-item.me { border-color: #555; }
+  .p-item.turn { border-color: var(--green); }
+  .p-item.dead { opacity: 0.4; text-decoration: line-through; }
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 9999;
+    background: rgba(0, 0, 0, 0.84);
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px; pointer-events: auto;
+  }
+  .modal-card {
+    width: 100%; max-width: 380px; background: #0b0b0b;
+    border: 1px solid #555; padding: 20px 18px;
+    display: flex; flex-direction: column; gap: 14px; text-align: center;
+    box-shadow: 0 0 30px rgba(0, 0, 0, 0.9);
+  }
+  .look-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div id="scrJoin" class="center-screen">
+    <div class="card" style="padding:18px;gap:14px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <span id="joinTitle" style="font-size:18px;font-weight:700;letter-spacing:1px;">JOIN TABLE</span>
+        <span class="muted"><span id="joinDot" class="dot"></span><span id="joinConn">Connecting...</span></span>
+      </div>
+      <input id="nickInput" type="text" maxlength="16" placeholder="YOUR NICKNAME" autocomplete="off">
+      <button id="btnJoin" class="btn green">JOIN</button>
+      <div id="joinErr" class="muted" style="color:var(--red);min-height:16px;"></div>
+    </div>
+  </div>
+
+  <div id="scrLobby" class="center-screen hidden">
+    <div class="card" style="padding:14px;gap:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span id="lobbyMe" style="font-weight:700;font-size:18px;">PLAYER</span>
+        <span id="lobbyBadge" class="badge wait">LOBBY</span>
+      </div>
+      <div id="lobbyPlayersLbl" class="lbl">Players in room:</div>
+      <div id="lobbyPlayers" class="players-list"></div>
+      <button id="btnReady" class="btn green" style="padding:15px;">READY</button>
+      <div id="lobbyHint" class="muted" style="text-align:center;">Start the match on the PC screen.</div>
+    </div>
+  </div>
+
+  <div id="scrGame" class="hidden" style="flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;">
+    <div id="topbar" class="topbar">
+      <span id="gMyHp" class="hp-bolts"></span>
+      <span id="gPhaseBadge" class="badge wait">WAIT</span>
+    </div>
+
+    <div id="panelGrab" class="card grow hidden" style="border-color:var(--amber);">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span id="grabTitle" style="color:var(--amber);font-weight:700;font-size:16px;">ITEM DISTRIBUTION</span>
+        <span id="grabCounter" class="badge grab">0/0</span>
+      </div>
+      <div id="grabStepTake" class="center-screen">
+        <button id="btnGrabItem" class="btn amber" style="padding:22px;font-size:18px;">TAKE ITEM</button>
+      </div>
+      <div id="grabStepPlace" class="hidden" style="flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;">
+        <div id="heldCard" style="display:flex;align-items:center;gap:10px;padding:8px;background:#121212;border:1px solid var(--amber);"></div>
+        <div id="grabPlaceLbl" class="lbl">Choose a slot on the table:</div>
+        <div id="grabGrid" class="grid8"></div>
+      </div>
+    </div>
+
+    <div id="panelShotgun" class="card grow hidden" style="border-color:var(--red);">
+      <div id="shotgunTitle" style="color:var(--red);font-weight:700;font-size:17px;">CHOOSE TARGET</div>
+      <div id="shotgunTargets" class="target-list"></div>
+      <button id="btnShootConfirm" class="btn red" style="padding:18px;font-size:18px;" disabled>SHOOT</button>
+    </div>
+
+    <div id="panelJammer" class="card grow hidden" style="border-color:var(--amber);">
+      <div id="jammerTitle" style="color:var(--amber);font-weight:700;font-size:17px;">JAMMER - SKIP WHOSE TURN?</div>
+      <div id="jammerTargets" class="target-list"></div>
+    </div>
+
+    <div id="panelAdrenaline" class="card grow hidden" style="border-color:var(--green);">
+      <div id="adrenalineTitle" style="color:var(--green);font-weight:700;font-size:16px;">ADRENALINE - STEAL AN ITEM</div>
+      <div id="adrenalineTabs" class="opp-tabs"></div>
+      <div id="adrenalineGrid" class="grid8"></div>
+      <div id="stealActionBar" class="action-bar">
+        <span id="stealIdleHint" class="action-idle">Select an opponent's item above</span>
+        <div id="stealActiveControls" class="action-active hidden">
+          <span id="stealItemName" class="action-name"></span>
+          <button id="btnStealConfirm" class="btn green sm" style="width:auto;padding:8px 14px;">STEAL</button>
+          <button id="btnStealCancel" class="btn sm" style="width:auto;padding:8px 12px;">✕</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="panelTurn" class="hidden" style="flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;">
+      <div class="card grow">
+        <div id="myItemsLbl" class="lbl">Your items</div>
+        <div id="myGrid" class="grid8"></div>
+        <div id="itemActionBar" class="action-bar">
+          <span id="itemIdleHint" class="action-idle">Select an item above</span>
+          <div id="itemActiveControls" class="action-active hidden">
+            <span id="selItemName" class="action-name"></span>
+            <button id="btnUseItem" class="btn green sm" style="width:auto;padding:8px 14px;">USE</button>
+            <button id="btnCancelItem" class="btn sm" style="width:auto;padding:8px 12px;">✕</button>
+          </div>
+        </div>
+      </div>
+      <button id="btnPickupShotgun" class="btn red" style="padding:15px;font-size:18px;flex-shrink:0;">PICK UP SHOTGUN</button>
+    </div>
+
+    <div id="panelWait" class="hidden" style="flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;">
+      <div id="panelLook" class="card hidden" style="padding:10px;">
+        <div id="lookLbl" class="lbl">Turn head:</div>
+        <div class="look-grid">
+          <button id="btnLookLeft" class="btn sm" onclick="sendLook('left')">◀ LEFT</button>
+          <button id="btnLookForward" class="btn sm" onclick="sendLook('forward')">▲ FRONT</button>
+          <button id="btnLookRight" class="btn sm" onclick="sendLook('right')">▶ RIGHT</button>
+        </div>
+      </div>
+      <div class="card grow" style="justify-content:flex-start;">
+        <div>
+          <div id="tablePlayersLbl" class="lbl" style="margin-bottom:6px;">At the table:</div>
+          <div id="gamePlayers" class="players-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="secretModal" class="modal-backdrop hidden">
+  <div class="modal-card">
+    <div id="secretTitle" class="lbl" style="font-size:14px;color:var(--text);"></div>
+    <div id="secretValue" style="font-size:15px;font-weight:600;line-height:1.35;color:var(--text);"></div>
+    <button id="btnSecretOk" class="btn" style="padding:14px;font-size:16px;">GOT IT</button>
+  </div>
+</div>
+
+<script>
+const ITEM_SVGS = {
+  1: `<svg class="item-svg" viewBox="0 0 32 32" fill="none" stroke="#e53935" stroke-width="2"><path d="M4 22L24 6l4 4-4 3-2-2-2 2-2-2-2 2-2-2-2 2-2-2-2 2-4 3z"/></svg>`,
+  2: `<svg class="item-svg" viewBox="0 0 32 32" fill="none" stroke="#38bdf8" stroke-width="2"><circle cx="13" cy="13" r="8"/><line x1="19" y1="19" x2="28" y2="28" stroke="#eae7dc" stroke-width="3"/></svg>`,
+  3: `<svg class="item-svg" viewBox="0 0 32 32" fill="none" stroke="#f59e0b" stroke-width="2"><rect x="7" y="10" width="18" height="16" rx="2"/><circle cx="16" cy="18" r="3" stroke="#e53935"/></svg>`,
+  4: `<svg class="item-svg" viewBox="0 0 32 32" fill="none" stroke="#eae7dc" stroke-width="2"><rect x="4" y="17" width="18" height="6"/><rect x="22" y="17" width="6" height="6" fill="#f59e0b" stroke="#f59e0b"/></svg>`,
+  5: `<svg class="item-svg" viewBox="0 0 32 32" fill="none" stroke="#f59e0b" stroke-width="2"><rect x="9" y="7" width="14" height="20" rx="2"/></svg>`,
+  6: `<svg class="item-svg" viewBox="0 0 32 32" fill="none" stroke="#4ade80" stroke-width="2"><rect x="9" y="5" width="14" height="22" rx="2"/></svg>`,
+  7: `<svg class="item-svg" viewBox="0 0 32 32" fill="none" stroke="#eae7dc" stroke-width="2"><rect x="10" y="9" width="12" height="17" rx="2"/><path d="M16 14v7M12.5 17.5h7" stroke="#e53935"/></svg>`,
+  8: `<svg class="item-svg" viewBox="0 0 32 32" fill="none" stroke="#4ade80" stroke-width="2"><rect x="12" y="8" width="6" height="14" transform="rotate(45 15 15)"/></svg>`,
+  9: `<svg class="item-svg" viewBox="0 0 32 32" fill="none" stroke="#38bdf8" stroke-width="2"><circle cx="16" cy="16" r="10"/></svg>`,
+  10: `<svg class="item-svg" viewBox="0 0 32 32" fill="none" stroke="#eae7dc" stroke-width="2"><rect x="10" y="4" width="12" height="24" rx="2"/></svg>`
+};
+
+const I18N = {
+  en: {
+    pageTitle: "Buckshot Roulette - Multiplayer",
+    joinTitle: "JOIN TABLE",
+    connecting: "Connecting...",
+    online: "Online",
+    reconnecting: "Reconnecting...",
+    nickPlaceholder: "YOUR NICKNAME",
+    btnJoin: "JOIN",
+    errEnterNick: "Enter a nickname!",
+    errNoConn: "No connection to the game...",
+    errGeneric: "Error",
+    errKicked: "You were kicked from the lobby.",
+    defaultPlayer: "PLAYER",
+    lobbyBadge: "LOBBY",
+    lobbyPlayersLbl: "Players in room:",
+    btnReady: "READY",
+    btnUnready: "NOT READY",
+    readyTag: "READY",
+    waitTag: "WAITING",
+    lobbyHint: "Start the match on the PC screen.",
+    badgeDead: "OUT",
+    badgeGrab: "ITEMS",
+    badgeFire: "FIRE",
+    badgeTurn: "YOUR TURN",
+    badgeJammed: "JAMMED",
+    badgeWait: "WAIT",
+    grabTitle: "ITEM DISTRIBUTION",
+    btnGrabItem: "TAKE ITEM",
+    grabPlaceLbl: "Choose a slot on the table:",
+    shotgunTitle: "CHOOSE TARGET",
+    targetSelf: "YOURSELF",
+    shootSelf: "SHOOT YOURSELF",
+    shootTarget: "SHOOT {name}",
+    pickTarget: "SELECT A TARGET ABOVE",
+    jammerTitle: "JAMMER - SKIP WHOSE TURN?",
+    jammerPrefix: "JAM: {name}",
+    adrenalineTitle: "ADRENALINE - STEAL AN ITEM",
+    stealIdleHint: "Select an opponent's item above",
+    btnStealConfirm: "STEAL",
+    noStealItems: "No items available to steal.",
+    myItemsLbl: "Your items",
+    itemIdleHint: "Select an item above",
+    btnUse: "USE",
+    btnInvalid: "CANNOT USE",
+    btnPickupShotgun: "PICK UP SHOTGUN",
+    lookLbl: "Turn head:",
+    lookLeft: "◀ LEFT",
+    lookForward: "▲ FRONT",
+    lookRight: "▶ RIGHT",
+    tablePlayersLbl: "At the table:",
+    playerTurnTag: "◄ TURN",
+    magTitle: "MAGNIFYING GLASS",
+    magLive: "Next shell is LIVE",
+    magBlank: "Next shell is BLANK",
+    phoneTitle: "BURNER PHONE",
+    phoneShellLive: "SHELL #{idx} - LIVE",
+    phoneShellBlank: "SHELL #{idx} - BLANK",
+    phoneEmpty: "How unfortunate...",
+    btnSecretOk: "GOT IT",
+    items: {
+      1: ["Hand Saw", "Next shot deals 2 damage."],
+      2: ["Magnifier", "Shows YOU the shell in the chamber."],
+      3: ["Jammer", "Skips the chosen player's next turn."],
+      4: ["Cigarettes", "Restores +1 health."],
+      5: ["Beer", "Ejects the current shell."],
+      6: ["Phone", "Reveals a future shell in the shotgun."],
+      7: ["Medicine", "50%: +2 HP or -1 HP."],
+      8: ["Adrenaline", "Steal and use an opponent's item."],
+      9: ["Inverter", "Swaps the current shell polarity."],
+      10: ["Remote", "Reverses turn order."]
+    }
+  },
+  ru: {
+    pageTitle: "Buckshot Roulette - мультиплеер",
+    joinTitle: "ВХОД ЗА СТОЛ",
+    connecting: "Подключение...",
+    online: "Онлайн",
+    reconnecting: "Переподключение...",
+    nickPlaceholder: "ТВОЙ НИК",
+    btnJoin: "ВОЙТИ",
+    errEnterNick: "Введите ник!",
+    errNoConn: "Нет соединения с игрой...",
+    errGeneric: "Ошибка",
+    errKicked: "Вас исключили из лобби.",
+    defaultPlayer: "ИГРОК",
+    lobbyBadge: "ЛОББИ",
+    lobbyPlayersLbl: "Игроки в комнате:",
+    btnReady: "ГОТОВ",
+    btnUnready: "ОТМЕНИТЬ ГОТОВНОСТЬ",
+    readyTag: "ГОТОВ",
+    waitTag: "ЖДЁТ",
+    lobbyHint: "Старт запускается на экране компьютера.",
+    badgeDead: "ВЫБЫЛ",
+    badgeGrab: "РАЗДАЧА",
+    badgeFire: "ОГОНЬ",
+    badgeTurn: "ТВОЙ ХОД",
+    badgeJammed: "ЗАГЛУШЕН",
+    badgeWait: "ОЖИДАНИЕ",
+    grabTitle: "РАЗДАЧА ПРЕДМЕТОВ",
+    btnGrabItem: "ДОСТАТЬ ПРЕДМЕТ",
+    grabPlaceLbl: "Выбери слот на столе:",
+    shotgunTitle: "ВЫБЕРИ ЦЕЛЬ",
+    targetSelf: "В СЕБЯ",
+    shootSelf: "ВЫСТРЕЛИТЬ В СЕБЯ",
+    shootTarget: "ВЫСТРЕЛИТЬ В {name}",
+    pickTarget: "ВЫБЕРИ ЦЕЛЬ ВЫШЕ",
+    jammerTitle: "ГЛУШИЛКА - КТО ПРОПУСТИТ ХОД?",
+    jammerPrefix: "ЗАГЛУШИТЬ: {name}",
+    adrenalineTitle: "АДРЕНАЛИН - УКРАДИ ПРЕДМЕТ",
+    stealIdleHint: "Выбери предмет соперника выше",
+    btnStealConfirm: "УКРАСТЬ",
+    noStealItems: "Нет предметов для кражи.",
+    myItemsLbl: "Твои предметы",
+    itemIdleHint: "Выбери предмет выше",
+    btnUse: "ИСПОЛЬЗОВАТЬ",
+    btnInvalid: "НЕЛЬЗЯ",
+    btnPickupShotgun: "ВЗЯТЬ ДРОБОВИК",
+    lookLbl: "Повернуть голову:",
+    lookLeft: "◀ ВЛЕВО",
+    lookForward: "▲ ПРЯМО",
+    lookRight: "▶ ВПРАВО",
+    tablePlayersLbl: "За столом:",
+    playerTurnTag: "◄ ХОД",
+    magTitle: "ЛУПА",
+    magLive: "Следующий патрон боевой",
+    magBlank: "Следующий патрон холостой",
+    phoneTitle: "ТЕЛЕФОН",
+    phoneShellLive: "ПАТРОН №{idx} - БОЕВОЙ",
+    phoneShellBlank: "ПАТРОН №{idx} - ХОЛОСТОЙ",
+    phoneEmpty: "Мало патронов...",
+    btnSecretOk: "ЗАПОМНИЛ",
+    items: {
+      1: ["Ножовка", "Следующий выстрел нанесёт 2 урона."],
+      2: ["Лупа", "Показывает ТЕБЕ патрон в патроннике."],
+      3: ["Глушилка", "Лишает выбранного игрока хода."],
+      4: ["Сигареты", "Восстанавливает +1 здоровье."],
+      5: ["Пиво", "Выбрасывает текущий патрон."],
+      6: ["Телефон", "Сообщает один из будущих патронов."],
+      7: ["Таблетки", "50%: +2 HP или -1 HP."],
+      8: ["Адреналин", "Украсть и применить чужой предмет."],
+      9: ["Инвертор", "Меняет полярность патрона."],
+      10: ["Пульт", "Меняет направление хода."]
+    }
+  },
+  uk: {
+    pageTitle: "Buckshot Roulette - мультиплеєр",
+    joinTitle: "ВХІД ЗА СТІЛ",
+    connecting: "Підключення...",
+    online: "Онлайн",
+    reconnecting: "Перепідключення...",
+    nickPlaceholder: "ТВІЙ НІК",
+    btnJoin: "УВІЙТИ",
+    errEnterNick: "Введіть нік!",
+    errNoConn: "Немає з'єднання з грою...",
+    errGeneric: "Помилка",
+    errKicked: "Вас виключили з лобі.",
+    defaultPlayer: "ГРАВЕЦЬ",
+    lobbyBadge: "ЛОБІ",
+    lobbyPlayersLbl: "Гравці в кімнаті:",
+    btnReady: "ГОТОВИЙ",
+    btnUnready: "СКАСУВАТИ ГОТОВНІСТЬ",
+    readyTag: "ГОТОВИЙ",
+    waitTag: "ЧЕКАЄ",
+    lobbyHint: "Старт запускається на екрані комп'ютера.",
+    badgeDead: "ВИБУВ",
+    badgeGrab: "РОЗДАЧА",
+    badgeFire: "ВОГОНЬ",
+    badgeTurn: "ТВІЙ ХІД",
+    badgeJammed: "ЗАГЛУШЕНИЙ",
+    badgeWait: "ОЧІКУВАННЯ",
+    grabTitle: "РОЗДАЧА ПРЕДМЕТІВ",
+    btnGrabItem: "ДІСТАТИ ПРЕДМЕТ",
+    grabPlaceLbl: "Обери слот на столі:",
+    shotgunTitle: "ОБЕРИ ЦІЛЬ",
+    targetSelf: "У СЕБЕ",
+    shootSelf: "ВИСТРІЛИТИ В СЕБЕ",
+    shootTarget: "ВИСТРІЛИТИ В {name}",
+    pickTarget: "ОБЕРИ ЦІЛЬ ВИЩЕ",
+    jammerTitle: "ГЛУШИЛКА - ХТО ПРОПУСТИТЬ ХІД?",
+    jammerPrefix: "ЗАГЛУШИТИ: {name}",
+    adrenalineTitle: "АДРЕНАЛІН - ВКРАДИ ПРЕДМЕТ",
+    stealIdleHint: "Обери предмет суперника вище",
+    btnStealConfirm: "ВКРАСТИ",
+    noStealItems: "Немає предметів для крадіжки.",
+    myItemsLbl: "Твої предмети",
+    itemIdleHint: "Обери предмет вище",
+    btnUse: "ВИКОРИСТАТИ",
+    btnInvalid: "НЕ МОЖНА",
+    btnPickupShotgun: "ВЗЯТИ ДРОБОВИК",
+    lookLbl: "Повернути голову:",
+    lookLeft: "◀ ВЛІВО",
+    lookForward: "▲ ПРЯМО",
+    lookRight: "▶ ВПРАВО",
+    tablePlayersLbl: "За столом:",
+    playerTurnTag: "◄ ХІД",
+    magTitle: "ЛУПА",
+    magLive: "Наступний набій бойовий",
+    magBlank: "Наступний набій холостий",
+    phoneTitle: "ТЕЛЕФОН",
+    phoneShellLive: "НАБІЙ №{idx} - БОЙОВИЙ",
+    phoneShellBlank: "НАБІЙ №{idx} - ХОЛОСТИЙ",
+    phoneEmpty: "Замало набоїв...",
+    btnSecretOk: "ЗАПАМ'ЯТАВ",
+    items: {
+      1: ["Ножівка", "Наступний постріл завдасть 2 шкоди."],
+      2: ["Лупа", "Показує ТОБІ набій у патроннику."],
+      3: ["Глушилка", "Позбавляє обраного гравця ходу."],
+      4: ["Сигарети", "Відновлює +1 здоров'я."],
+      5: ["Пиво", "Викидає поточний набій."],
+      6: ["Телефон", "Повідомляє один із майбутніх набоїв."],
+      7: ["Ліки", "50%: +2 HP або -1 HP."],
+      8: ["Адреналін", "Вкрасти і використати чужий предмет."],
+      9: ["Інвертор", "Змінює полярність набою."],
+      10: ["Пульт", "Змінює напрямок ходу."]
+    }
+  },
+  de: {
+    pageTitle: "Buckshot Roulette - Mehrspieler",
+    joinTitle: "AM TISCH BEITRETEN",
+    connecting: "Verbinde...",
+    online: "Online",
+    reconnecting: "Neu verbinden...",
+    nickPlaceholder: "DEIN NAME",
+    btnJoin: "BEITRETEN",
+    errEnterNick: "Name eingeben!",
+    errNoConn: "Keine Verbindung zum Spiel...",
+    errGeneric: "Fehler",
+    errKicked: "Du wurdest aus der Lobby entfernt.",
+    defaultPlayer: "SPIELER",
+    lobbyBadge: "LOBBY",
+    lobbyPlayersLbl: "Spieler im Raum:",
+    btnReady: "BEREIT",
+    btnUnready: "NICHT BEREIT",
+    readyTag: "BEREIT",
+    waitTag: "WARTET",
+    lobbyHint: "Starte das Match am PC-Bildschirm.",
+    badgeDead: "RAUS",
+    badgeGrab: "ITEMS",
+    badgeFire: "FEUER",
+    badgeTurn: "DEIN ZUG",
+    badgeJammed: "GESTÖRT",
+    badgeWait: "WARTEN",
+    grabTitle: "ITEMS AUSTEILEN",
+    btnGrabItem: "ITEM NEHMEN",
+    grabPlaceLbl: "Wähle einen Platz auf dem Tisch:",
+    shotgunTitle: "ZIEL WÄHLEN",
+    targetSelf: "AUF DICH SELBST",
+    shootSelf: "AUF DICH SCHIESSEN",
+    shootTarget: "AUF {name} SCHIESSEN",
+    pickTarget: "ZIEL OBEN WÄHLEN",
+    jammerTitle: "STÖRSENDER - WER SETZT AUS?",
+    jammerPrefix: "STÖREN: {name}",
+    adrenalineTitle: "ADRENALIN - ITEM STEHLEN",
+    stealIdleHint: "Wähle oben ein Gegner-Item",
+    btnStealConfirm: "STEHLEN",
+    noStealItems: "Keine Items zum Stehlen.",
+    myItemsLbl: "Deine Items",
+    itemIdleHint: "Wähle oben ein Item",
+    btnUse: "BENUTZEN",
+    btnInvalid: "NICHT MÖGLICH",
+    btnPickupShotgun: "SCHROTFLINTE NEHMEN",
+    lookLbl: "Kopf drehen:",
+    lookLeft: "◀ LINKS",
+    lookForward: "▲ VORNE",
+    lookRight: "▶ RECHTS",
+    tablePlayersLbl: "Am Tisch:",
+    playerTurnTag: "◄ ZUG",
+    magTitle: "LUPE",
+    magLive: "Nächste Patrone ist SCHARF",
+    magBlank: "Nächste Patrone ist PLATZ",
+    phoneTitle: "WEGWERFHANDY",
+    phoneShellLive: "PATRONE #{idx} - SCHARF",
+    phoneShellBlank: "PATRONE #{idx} - PLATZ",
+    phoneEmpty: "Wie unglücklich...",
+    btnSecretOk: "VERSTANDEN",
+    items: {
+      1: ["Säge", "Nächster Schuss macht 2 Schaden."],
+      2: ["Lupe", "Zeigt DIR die aktuelle Patrone."],
+      3: ["Störsender", "Überspringt den nächsten Zug eines Spielers."],
+      4: ["Zigaretten", "Stellt +1 Leben wieder her."],
+      5: ["Bier", "Wirft die aktuelle Patrone aus."],
+      6: ["Handy", "Verrät eine zukünftige Patrone."],
+      7: ["Medizin", "50%: +2 HP oder -1 HP."],
+      8: ["Adrenalin", "Gegner-Item stehlen und nutzen."],
+      9: ["Inverter", "Kehrt die aktuelle Patrone um."],
+      10: ["Fernbed.", "Kehrt die Zugreihenfolge um."]
+    }
+  },
+  es: {
+    pageTitle: "Buckshot Roulette - Multijugador",
+    joinTitle: "UNIRSE A LA MESA",
+    connecting: "Conectando...",
+    online: "En línea",
+    reconnecting: "Reconectando...",
+    nickPlaceholder: "TU NOMBRE",
+    btnJoin: "ENTRAR",
+    errEnterNick: "¡Introduce un nombre!",
+    errNoConn: "Sin conexión con el juego...",
+    errGeneric: "Error",
+    errKicked: "Te expulsaron del lobby.",
+    defaultPlayer: "JUGADOR",
+    lobbyBadge: "LOBBY",
+    lobbyPlayersLbl: "Jugadores en la sala:",
+    btnReady: "LISTO",
+    btnUnready: "NO LISTO",
+    readyTag: "LISTO",
+    waitTag: "ESPERANDO",
+    lobbyHint: "Inicia la partida desde la pantalla del PC.",
+    badgeDead: "FUERA",
+    badgeGrab: "OBJETOS",
+    badgeFire: "FUEGO",
+    badgeTurn: "TU TURNO",
+    badgeJammed: "BLOQUEADO",
+    badgeWait: "ESPERA",
+    grabTitle: "REPARTO DE OBJETOS",
+    btnGrabItem: "TOMAR OBJETO",
+    grabPlaceLbl: "Elige un espacio en la mesa:",
+    shotgunTitle: "ELIGE OBJETIVO",
+    targetSelf: "A TI MISMO",
+    shootSelf: "DISPARARTE",
+    shootTarget: "DISPARAR A {name}",
+    pickTarget: "ELIGE UN OBJETIVO ARRIBA",
+    jammerTitle: "INHIBIDOR - ¿QUIÉN PIERDE TURNO?",
+    jammerPrefix: "BLOQUEAR: {name}",
+    adrenalineTitle: "ADRENALINA - ROBA UN OBJETO",
+    stealIdleHint: "Elige un objeto rival arriba",
+    btnStealConfirm: "ROBAR",
+    noStealItems: "No hay objetos para robar.",
+    myItemsLbl: "Tus objetos",
+    itemIdleHint: "Elige un objeto arriba",
+    btnUse: "USAR",
+    btnInvalid: "NO DISPONIBLE",
+    btnPickupShotgun: "TOMAR ESCOPETA",
+    lookLbl: "Girar cabeza:",
+    lookLeft: "◀ IZQ",
+    lookForward: "▲ FRENTE",
+    lookRight: "▶ DER",
+    tablePlayersLbl: "En la mesa:",
+    playerTurnTag: "◄ TURNO",
+    magTitle: "LUPA",
+    magLive: "El siguiente cartucho es REAL",
+    magBlank: "El siguiente cartucho es FOGUEO",
+    phoneTitle: "TELÉFONO",
+    phoneShellLive: "CARTUCHO #{idx} - REAL",
+    phoneShellBlank: "CARTUCHO #{idx} - FOGUEO",
+    phoneEmpty: "Qué mala suerte...",
+    btnSecretOk: "ENTENDIDO",
+    items: {
+      1: ["Sierra", "El próximo disparo hace 2 de daño."],
+      2: ["Lupa", "Te muestra el cartucho actual."],
+      3: ["Inhibidor", "Salta el próximo turno de un jugador."],
+      4: ["Cigarrillos", "Recupera +1 de vida."],
+      5: ["Cerveza", "Expulsa el cartucho actual."],
+      6: ["Teléfono", "Revela un cartucho futuro."],
+      7: ["Medicina", "50%: +2 HP o -1 HP."],
+      8: ["Adrenalina", "Roba y usa un objeto rival."],
+      9: ["Inversor", "Cambia la polaridad del cartucho."],
+      10: ["Control", "Invierte el orden de turnos."]
+    }
+  },
+  fr: {
+    pageTitle: "Buckshot Roulette - Multijoueur",
+    joinTitle: "REJOINDRE LA TABLE",
+    connecting: "Connexion...",
+    online: "En ligne",
+    reconnecting: "Reconnexion...",
+    nickPlaceholder: "VOTRE PSEUDO",
+    btnJoin: "REJOINDRE",
+    errEnterNick: "Entrez un pseudo !",
+    errNoConn: "Pas de connexion au jeu...",
+    errGeneric: "Erreur",
+    errKicked: "Vous avez été exclu du salon.",
+    defaultPlayer: "JOUEUR",
+    lobbyBadge: "SALON",
+    lobbyPlayersLbl: "Joueurs dans la salle :",
+    btnReady: "PRÊT",
+    btnUnready: "PAS PRÊT",
+    readyTag: "PRÊT",
+    waitTag: "ATTENTE",
+    lobbyHint: "Lancez la partie sur l'écran du PC.",
+    badgeDead: "ÉLIMINÉ",
+    badgeGrab: "OBJETS",
+    badgeFire: "FEU",
+    badgeTurn: "VOTRE TOUR",
+    badgeJammed: "BROUILLÉ",
+    badgeWait: "ATTENTE",
+    grabTitle: "DISTRIBUTION D'OBJETS",
+    btnGrabItem: "PRENDRE UN OBJET",
+    grabPlaceLbl: "Choisissez une case sur la table :",
+    shotgunTitle: "CHOISIR UNE CIBLE",
+    targetSelf: "VOUS-MÊME",
+    shootSelf: "SE TIRER DESSUS",
+    shootTarget: "TIRER SUR {name}",
+    pickTarget: "CHOISISSEZ UNE CIBLE",
+    jammerTitle: "BROUILLEUR - QUI PASSE SON TOUR ?",
+    jammerPrefix: "BROUILLER : {name}",
+    adrenalineTitle: "ADRÉNALINE - VOLER UN OBJET",
+    stealIdleHint: "Sélectionnez un objet adverse ci-dessus",
+    btnStealConfirm: "VOLER",
+    noStealItems: "Aucun objet à voler.",
+    myItemsLbl: "Vos objets",
+    itemIdleHint: "Sélectionnez un objet ci-dessus",
+    btnUse: "UTILISER",
+    btnInvalid: "IMPOSSIBLE",
+    btnPickupShotgun: "PRENDRE LE FUSIL",
+    lookLbl: "Tourner la tête :",
+    lookLeft: "◀ GAUCHE",
+    lookForward: "▲ FACE",
+    lookRight: "▶ DROITE",
+    tablePlayersLbl: "À table :",
+    playerTurnTag: "◄ TOUR",
+    magTitle: "LOUPE",
+    magLive: "La prochaine cartouche est RÉELLE",
+    magBlank: "La prochaine cartouche est À BLANC",
+    phoneTitle: "TÉLÉPHONE",
+    phoneShellLive: "CARTOUCHE #{idx} - RÉELLE",
+    phoneShellBlank: "CARTOUCHE #{idx} - À BLANC",
+    phoneEmpty: "Pas de chance...",
+    btnSecretOk: "COMPRIS",
+    items: {
+      1: ["Scie", "Le prochain tir inflige 2 dégâts."],
+      2: ["Loupe", "Vous montre la cartouche en chambre."],
+      3: ["Brouilleur", "Fait passer le tour d'un joueur."],
+      4: ["Cigarettes", "Restaure +1 point de vie."],
+      5: ["Bière", "Éjecte la cartouche actuelle."],
+      6: ["Téléphone", "Révèle une cartouche à venir."],
+      7: ["Médicament", "50% : +2 PV ou -1 PV."],
+      8: ["Adrénaline", "Voler et utiliser un objet adverse."],
+      9: ["Inverseur", "Inverse la cartouche actuelle."],
+      10: ["Télécomm.", "Inverse l'ordre des tours."]
+    }
+  },
+  pt: {
+    pageTitle: "Buckshot Roulette - Multijogador",
+    joinTitle: "ENTRAR NA MESA",
+    connecting: "Conectando...",
+    online: "Online",
+    reconnecting: "Reconectando...",
+    nickPlaceholder: "SEU APELIDO",
+    btnJoin: "ENTRAR",
+    errEnterNick: "Digite um apelido!",
+    errNoConn: "Sem conexão com o jogo...",
+    errGeneric: "Erro",
+    errKicked: "Você foi removido do lobby.",
+    defaultPlayer: "JOGADOR",
+    lobbyBadge: "LOBBY",
+    lobbyPlayersLbl: "Jogadores na sala:",
+    btnReady: "PRONTO",
+    btnUnready: "CANCELAR",
+    readyTag: "PRONTO",
+    waitTag: "AGUARDANDO",
+    lobbyHint: "Inicie a partida na tela do PC.",
+    badgeDead: "FORA",
+    badgeGrab: "ITENS",
+    badgeFire: "FOGO",
+    badgeTurn: "SUA VEZ",
+    badgeJammed: "BLOQUEADO",
+    badgeWait: "AGUARDE",
+    grabTitle: "DISTRIBUIÇÃO DE ITENS",
+    btnGrabItem: "PEGAR ITEM",
+    grabPlaceLbl: "Escolha um espaço na mesa:",
+    shotgunTitle: "ESCOLHA O ALVO",
+    targetSelf: "EM SI MESMO",
+    shootSelf: "ATIRAR EM SI",
+    shootTarget: "ATIRAR EM {name}",
+    pickTarget: "ESCOLHA UM ALVO ACIMA",
+    jammerTitle: "BLOQUEADOR - QUEM PULA A VEZ?",
+    jammerPrefix: "BLOQUEAR: {name}",
+    adrenalineTitle: "ADRENALINA - ROUBE UM ITEM",
+    stealIdleHint: "Escolha um item do rival acima",
+    btnStealConfirm: "ROUBAR",
+    noStealItems: "Nenhum item para roubar.",
+    myItemsLbl: "Seus itens",
+    itemIdleHint: "Escolha um item acima",
+    btnUse: "USAR",
+    btnInvalid: "INDISPONÍVEL",
+    btnPickupShotgun: "PEGAR ESPINGARDA",
+    lookLbl: "Virar cabeça:",
+    lookLeft: "◀ ESQ",
+    lookForward: "▲ FRENTE",
+    lookRight: "▶ DIR",
+    tablePlayersLbl: "Na mesa:",
+    playerTurnTag: "◄ VEZ",
+    magTitle: "LUPA",
+    magLive: "O próximo cartucho é REAL",
+    magBlank: "O próximo cartucho é FESTIM",
+    phoneTitle: "CELULAR",
+    phoneShellLive: "CARTUCHO #{idx} - REAL",
+    phoneShellBlank: "CARTUCHO #{idx} - FESTIM",
+    phoneEmpty: "Que azar...",
+    btnSecretOk: "ENTENDI",
+    items: {
+      1: ["Serra", "Próximo tiro causa 2 de dano."],
+      2: ["Lupa", "Mostra para VOCÊ o cartucho atual."],
+      3: ["Bloqueador", "Pula a próxima vez de um jogador."],
+      4: ["Cigarros", "Recupera +1 de vida."],
+      5: ["Cerveja", "Ejeta o cartucho atual."],
+      6: ["Celular", "Revela um cartucho futuro."],
+      7: ["Remédio", "50%: +2 HP ou -1 HP."],
+      8: ["Adrenalina", "Rouba e usa um item rival."],
+      9: ["Inversor", "Inverte a polaridade do cartucho."],
+      10: ["Controle", "Inverte a ordem dos turnos."]
+    }
+  },
+  pl: {
+    pageTitle: "Buckshot Roulette - Multiplayer",
+    joinTitle: "DOŁĄCZ DO STOŁU",
+    connecting: "Łączenie...",
+    online: "Online",
+    reconnecting: "Ponowne łączenie...",
+    nickPlaceholder: "TWÓJ NICK",
+    btnJoin: "WEJDŹ",
+    errEnterNick: "Wpisz nick!",
+    errNoConn: "Brak połączenia z grą...",
+    errGeneric: "Błąd",
+    errKicked: "Wyrzucono cię z lobby.",
+    defaultPlayer: "GRACZ",
+    lobbyBadge: "LOBBY",
+    lobbyPlayersLbl: "Gracze w pokoju:",
+    btnReady: "GOTOWY",
+    btnUnready: "ANULUJ GOTOWOŚĆ",
+    readyTag: "GOTOWY",
+    waitTag: "CZEKA",
+    lobbyHint: "Uruchom mecz na ekranie komputera.",
+    badgeDead: "ODPADŁ",
+    badgeGrab: "PRZEDMIOTY",
+    badgeFire: "OGIEŃ",
+    badgeTurn: "TWOJA TURA",
+    badgeJammed: "ZAGŁUSZONY",
+    badgeWait: "CZEKAJ",
+    grabTitle: "ROZDAWANIE PRZEDMIOTÓW",
+    btnGrabItem: "WEŹ PRZEDMIOT",
+    grabPlaceLbl: "Wybierz pole na stole:",
+    shotgunTitle: "WYBIERZ CEL",
+    targetSelf: "W SIEBIE",
+    shootSelf: "STRZEL W SIEBIE",
+    shootTarget: "STRZEL W {name}",
+    pickTarget: "WYBIERZ CEL WYŻEJ",
+    jammerTitle: "ZAGŁUSZACZ - KTO TRACI TURĘ?",
+    jammerPrefix: "ZAGŁUSZ: {name}",
+    adrenalineTitle: "ADRENALINA - UKRADNIJ PRZEDMIOT",
+    stealIdleHint: "Wybierz przedmiot rywala powyżej",
+    btnStealConfirm: "UKRADNIJ",
+    noStealItems: "Brak przedmiotów do kradzieży.",
+    myItemsLbl: "Twoje przedmioty",
+    itemIdleHint: "Wybierz przedmiot powyżej",
+    btnUse: "UŻYJ",
+    btnInvalid: "NIE MOŻNA",
+    btnPickupShotgun: "WEŹ STRZELBĘ",
+    lookLbl: "Obróć głowę:",
+    lookLeft: "◀ LEWO",
+    lookForward: "▲ PRZÓD",
+    lookRight: "▶ PRAWO",
+    tablePlayersLbl: "Przy stole:",
+    playerTurnTag: "◄ TURA",
+    magTitle: "LUPA",
+    magLive: "Następny nabój jest OSTRY",
+    magBlank: "Następny nabój jest ŚLEPY",
+    phoneTitle: "TELEFON",
+    phoneShellLive: "NABÓJ #{idx} - OSTRY",
+    phoneShellBlank: "NABÓJ #{idx} - ŚLEPY",
+    phoneEmpty: "Za mało nabojów...",
+    btnSecretOk: "ZAPAMIĘTAŁEM",
+    items: {
+      1: ["Piła", "Następny strzał zadaje 2 obrażenia."],
+      2: ["Lupa", "Pokazuje TOBIE nabój w komorze."],
+      3: ["Zagłuszacz", "Pomija następną turę wybranego gracza."],
+      4: ["Papierosy", "Przywraca +1 zdrowia."],
+      5: ["Piwo", "Wyrzuca obecny nabój."],
+      6: ["Telefon", "Ujawnia jeden z przyszłych nabojów."],
+      7: ["Leki", "50%: +2 HP lub -1 HP."],
+      8: ["Adrenalina", "Ukradnij i użyj przedmiot rywala."],
+      9: ["Inwerter", "Zmienia typ obecnego naboju."],
+      10: ["Pilot", "Odwraca kolejność tur."]
+    }
+  }
+};
+
+function detectBrowserLang() {
+  const raw = (navigator.language || "en").toLowerCase();
+  for (const code of ["ru", "uk", "de", "es", "fr", "pt", "pl"]) {
+    if (raw.startsWith(code)) return code;
+  }
+  return "en";
+}
+
+let curLang = detectBrowserLang();
+let connState = "connecting";
+let lastSecretMsg = null;
+
+function tr(key, vars) {
+  const dict = I18N[curLang] || I18N.en;
+  let val = dict[key] !== undefined ? dict[key] : (I18N.en[key] || key);
+  if (vars) {
+    for (const [k, v] of Object.entries(vars)) {
+      val = val.replaceAll(`{${k}}`, String(v));
+    }
+  }
+  return val;
+}
+
+function getItemInfo(id) {
+  const dict = I18N[curLang] || I18N.en;
+  const entry = (dict.items && dict.items[id]) || (I18N.en.items && I18N.en.items[id]);
+  return {
+    name: entry ? entry[0] : ("#" + id),
+    desc: entry ? entry[1] : "",
+    svg: ITEM_SVGS[id] || ""
+  };
+}
+
+function setLang(code) {
+  const next = I18N[code] ? code : "en";
+  if (next === curLang) return;
+  curLang = next;
+  document.documentElement.lang = curLang;
+  applyStaticTranslations();
+  lastMyGridSig = "";
+  lastGrabGridSig = "";
+  lastStealSig = "";
+  if (lastState) {
+    if (lastState.joined && !lastState.in_match) renderLobby(lastState);
+    else if (lastState.joined && lastState.in_match) renderGame(lastState);
+  }
+  if (lastSecretMsg && !$("secretModal").classList.contains("hidden")) {
+    showSecretModal(lastSecretMsg);
+  }
+}
+
+function applyStaticTranslations() {
+  document.title = tr("pageTitle");
+  $("joinTitle").textContent = tr("joinTitle");
+  $("nickInput").placeholder = tr("nickPlaceholder");
+  $("btnJoin").textContent = tr("btnJoin");
+  $("lobbyBadge").textContent = tr("lobbyBadge");
+  $("lobbyPlayersLbl").textContent = tr("lobbyPlayersLbl");
+  $("lobbyHint").textContent = tr("lobbyHint");
+  $("grabTitle").textContent = tr("grabTitle");
+  $("btnGrabItem").textContent = tr("btnGrabItem");
+  $("grabPlaceLbl").textContent = tr("grabPlaceLbl");
+  $("shotgunTitle").textContent = tr("shotgunTitle");
+  $("jammerTitle").textContent = tr("jammerTitle");
+  $("adrenalineTitle").textContent = tr("adrenalineTitle");
+  $("stealIdleHint").textContent = tr("stealIdleHint");
+  $("btnStealConfirm").textContent = tr("btnStealConfirm");
+  $("myItemsLbl").textContent = tr("myItemsLbl");
+  $("itemIdleHint").textContent = tr("itemIdleHint");
+  $("btnPickupShotgun").textContent = tr("btnPickupShotgun");
+  $("lookLbl").textContent = tr("lookLbl");
+  $("btnLookLeft").textContent = tr("lookLeft");
+  $("btnLookForward").textContent = tr("lookForward");
+  $("btnLookRight").textContent = tr("lookRight");
+  $("tablePlayersLbl").textContent = tr("tablePlayersLbl");
+  $("btnSecretOk").textContent = tr("btnSecretOk");
+  setConn(connState === "online", connState);
+}
+
+const BOLT_SVG = `<svg class="hp-bolt" viewBox="0 0 16 24" aria-hidden="true"><polygon points="10,1 2,13 8,13 6,23 14,11 8,11" fill="#4ade80"/></svg>`;
+const BOLT_BLINK_SVG = `<svg class="hp-bolt blink" viewBox="0 0 16 24" aria-hidden="true"><polygon points="10,1 2,13 8,13 6,23 14,11 8,11" fill="#4ade80"/></svg>`;
+
+function renderMyHpBolts(hp, hpVisible) {
+  if (!hpVisible) return "";
+  const n = Math.max(0, Math.min(8, hp | 0));
+  if (n <= 0) return `<span class="hp-dead">☠</span>`;
+  if (n === 1) return BOLT_BLINK_SVG;
+  return BOLT_SVG.repeat(n);
+}
+
+function iconHtml(id, big) {
+  const info = getItemInfo(id);
+  const sz = big ? "width:48px;height:48px;" : "";
+  return `<img class="item-img" style="${sz}" src="/icons/item_${id}.png" alt="${esc(info.name)}" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block';">${info.svg}`;
+}
+
+let clientId = localStorage.getItem("br_cid") || "";
+if (!clientId) {
+  clientId = (typeof crypto !== "undefined" && crypto.randomUUID)
+    ? crypto.randomUUID()
+    : (Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10));
+  localStorage.setItem("br_cid", clientId);
+}
+
+let ws = null;
+let myName = localStorage.getItem("br_nick") || "";
+let lastSessionId = sessionStorage.getItem("br_sid") || "";
+let joined = false;
+let joinInFlight = false;
+let joinTimeout = null;
+let isReady = false;
+let lastState = null;
+let selectedSlot = -1;
+let stealTabSocket = -1;
+let stealPick = null;
+let aimedTargetSocket = -1;
+let lastMyGridSig = "";
+let lastGrabGridSig = "";
+let lastStealSig = "";
+let lastHpSig = "";
+
+const $ = (id) => document.getElementById(id);
+$("nickInput").value = myName;
+$("nickInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btnJoin").click(); });
+document.documentElement.lang = curLang;
+applyStaticTranslations();
+
+function setConn(ok, stateKey) {
+  connState = stateKey;
+  $("joinDot").className = "dot" + (ok ? " ok" : "");
+  $("joinConn").textContent = tr(stateKey);
+}
+
+function connectWS() {
+  const host = window.location.hostname || "127.0.0.1";
+  setConn(false, "connecting");
+  ws = new WebSocket(`ws://${host}:8081`);
+
+  ws.onopen = () => {
+    setConn(true, "online");
+  };
+  ws.onclose = () => {
+    setConn(false, "reconnecting");
+    joinInFlight = false;
+    $("btnJoin").disabled = false;
+    setTimeout(connectWS, 1500);
+  };
+  ws.onerror = () => { try { ws.close(); } catch (_) {} };
+  ws.onmessage = (ev) => {
+    try { handleMessage(JSON.parse(ev.data)); } catch (_) {}
+  };
+}
+
+function sendMsg(obj) {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj));
+}
+
+function sendLook(dir) { sendMsg({ type: "look", direction: dir }); }
+
+function sendJoin(name) {
+  if (joinInFlight) return;
+  joinInFlight = true;
+  $("btnJoin").disabled = true;
+  if (joinTimeout) clearTimeout(joinTimeout);
+  joinTimeout = setTimeout(() => { joinInFlight = false; $("btnJoin").disabled = false; }, 2000);
+  sendMsg({ type: "join", name, client_id: clientId });
+}
+
+$("btnJoin").onclick = () => {
+  if (joinInFlight) return;
+  const val = $("nickInput").value.trim();
+  if (!val) { $("joinErr").textContent = tr("errEnterNick"); return; }
+  if (!ws || ws.readyState !== WebSocket.OPEN) { $("joinErr").textContent = tr("errNoConn"); return; }
+  $("joinErr").textContent = "";
+  myName = val.toUpperCase().slice(0, 16);
+  localStorage.setItem("br_nick", myName);
+  joined = true;
+  sendJoin(myName);
+};
+
+$("btnReady").onclick = () => {
+  isReady = !isReady;
+  sendMsg({ type: "ready", ready: isReady });
+  $("btnReady").textContent = isReady ? tr("btnUnready") : tr("btnReady");
+};
+
+$("btnSecretOk").onclick = () => {
+  lastSecretMsg = null;
+  $("secretModal").classList.add("hidden");
+};
+
+$("btnGrabItem").onclick = () => sendMsg({ type: "grab_item" });
+
+$("btnPickupShotgun").onclick = () => {
+  aimedTargetSocket = -1;
+  selectedSlot = -1;
+  updateItemActionBar(null);
+  sendMsg({ type: "pickup_shotgun" });
+};
+
+$("btnShootConfirm").onclick = () => {
+  if (aimedTargetSocket < 0) return;
+  sendMsg({ type: "shoot", target_socket: aimedTargetSocket });
+  aimedTargetSocket = -1;
+};
+
+$("btnUseItem").onclick = () => {
+  if (selectedSlot < 0 || !lastState || !lastState.me) return;
+  const sl = lastState.me.inventory[selectedSlot];
+  if (!sl || !sl.item_id) return;
+  const invalidSet = new Set(lastState.me.invalid_item_ids || []);
+  if (invalidSet.has(sl.item_id)) return;
+  sendMsg({
+    type: "use_item",
+    item_socket: lastState.me.socket,
+    grid_index: selectedSlot,
+    item_id: sl.item_id,
+    stealing: false
+  });
+  selectedSlot = -1;
+  lastMyGridSig = "";
+  updateItemActionBar(lastState.me);
+};
+
+$("btnCancelItem").onclick = () => {
+  selectedSlot = -1;
+  lastMyGridSig = "";
+  updateItemActionBar(lastState ? lastState.me : null);
+  sendMsg({ type: "hover_item", item_socket: -1, grid_index: -1 });
+  if (lastState) renderGame(lastState);
+};
+
+$("btnStealConfirm").onclick = () => {
+  if (!stealPick) return;
+  sendMsg({
+    type: "use_item",
+    item_socket: stealPick.socket,
+    grid_index: stealPick.idx,
+    item_id: stealPick.item_id,
+    stealing: true
+  });
+  stealPick = null;
+  lastStealSig = "";
+  updateStealActionBar();
+};
+
+$("btnStealCancel").onclick = () => {
+  stealPick = null;
+  lastStealSig = "";
+  updateStealActionBar();
+  sendMsg({ type: "hover_item", item_socket: -1, grid_index: -1 });
+  if (lastState) renderGame(lastState);
+};
+
+function updateItemActionBar(me) {
+  const sl = (me && selectedSlot >= 0 && me.inventory) ? me.inventory[selectedSlot] : null;
+  const valid = !!(sl && sl.item_id);
+  if (!valid && selectedSlot >= 0) selectedSlot = -1;
+  const invalidSet = new Set((me && me.invalid_item_ids) || []);
+  const isInvalid = valid && invalidSet.has(sl.item_id);
+  $("itemActionBar").classList.toggle("active", valid);
+  $("itemIdleHint").classList.toggle("hidden", valid);
+  $("itemActiveControls").classList.toggle("hidden", !valid);
+  if (valid) {
+    const info = getItemInfo(sl.item_id);
+    $("selItemName").textContent = info.name;
+    $("btnUseItem").disabled = isInvalid;
+    $("btnUseItem").textContent = isInvalid ? tr("btnInvalid") : tr("btnUse");
+  }
+}
+
+function updateStealActionBar() {
+  const valid = !!stealPick;
+  $("stealActionBar").classList.toggle("active", valid);
+  $("stealIdleHint").classList.toggle("hidden", valid);
+  $("stealActiveControls").classList.toggle("hidden", !valid);
+  if (valid) {
+    const info = getItemInfo(stealPick.item_id);
+    $("stealItemName").textContent = `${info.name} (${stealPick.opName})`;
+  }
+}
+
+function resetUiOnNewSession() {
+  joined = false;
+  isReady = false;
+  joinInFlight = false;
+  if (joinTimeout) { clearTimeout(joinTimeout); joinTimeout = null; }
+  $("btnJoin").disabled = false;
+  selectedSlot = -1;
+  stealTabSocket = -1;
+  stealPick = null;
+  aimedTargetSocket = -1;
+  lastMyGridSig = "";
+  lastGrabGridSig = "";
+  lastStealSig = "";
+  lastHpSig = "";
+  lastSecretMsg = null;
+  $("gMyHp").innerHTML = "";
+  $("secretModal").classList.add("hidden");
+  updateItemActionBar(null);
+  updateStealActionBar();
+}
+
+function handleMessage(msg) {
+  if (msg.lang) setLang(msg.lang);
+  if (msg.type === "lang") return;
+  if (msg.type === "error") {
+    joinInFlight = false;
+    if (joinTimeout) { clearTimeout(joinTimeout); joinTimeout = null; }
+    $("btnJoin").disabled = false;
+    $("joinErr").textContent = msg.message || tr("errGeneric");
+    return;
+  }
+  if (msg.type === "kicked") {
+    resetUiOnNewSession();
+    sessionStorage.removeItem("br_sid");
+    $("scrJoin").classList.remove("hidden");
+    $("scrLobby").classList.add("hidden");
+    $("scrGame").classList.add("hidden");
+    $("joinErr").textContent = tr("errKicked");
+    return;
+  }
+  if (msg.type === "secret") { showSecretModal(msg); return; }
+  if (msg.type === "clear_secret") { return; }
+  if (msg.type === "state") {
+    if (msg.session_id) {
+      if (lastSessionId && msg.session_id !== lastSessionId) {
+        resetUiOnNewSession();
+      }
+      lastSessionId = msg.session_id;
+      sessionStorage.setItem("br_sid", lastSessionId);
+    }
+    lastState = msg;
+    if (!msg.joined) {
+      if (joined && myName && !joinInFlight && msg.session_id && msg.session_id === lastSessionId) {
+        sendJoin(myName);
+      }
+      $("scrJoin").classList.remove("hidden");
+      $("scrLobby").classList.add("hidden");
+      $("scrGame").classList.add("hidden");
+      return;
+    }
+    joinInFlight = false;
+    if (joinTimeout) { clearTimeout(joinTimeout); joinTimeout = null; }
+    $("btnJoin").disabled = false;
+    joined = true;
+    $("scrJoin").classList.add("hidden");
+    if (!msg.in_match) {
+      selectedSlot = -1;
+      stealTabSocket = -1;
+      stealPick = null;
+      aimedTargetSocket = -1;
+      lastMyGridSig = "";
+      lastGrabGridSig = "";
+      lastStealSig = "";
+      lastHpSig = "";
+      lastSecretMsg = null;
+      $("gMyHp").innerHTML = "";
+      $("secretModal").classList.add("hidden");
+      updateItemActionBar(null);
+      updateStealActionBar();
+      $("scrLobby").classList.remove("hidden");
+      $("scrGame").classList.add("hidden");
+      renderLobby(msg);
+    } else {
+      $("scrLobby").classList.add("hidden");
+      $("scrGame").classList.remove("hidden");
+      renderGame(msg);
+    }
+  }
+}
+
+function showSecretModal(msg) {
+  lastSecretMsg = msg;
+  if (msg.kind === "magnifier") {
+    $("secretTitle").textContent = tr("magTitle");
+    $("secretValue").textContent = msg.shell === "live" ? tr("magLive") : tr("magBlank");
+  } else {
+    $("secretTitle").textContent = tr("phoneTitle");
+    const idx = Number(msg.shell_index);
+    if (idx > 0 && msg.shell === "live") {
+      $("secretValue").textContent = tr("phoneShellLive", { idx });
+    } else if (idx > 0 && msg.shell === "blank") {
+      $("secretValue").textContent = tr("phoneShellBlank", { idx });
+    } else {
+      $("secretValue").textContent = tr("phoneEmpty");
+    }
+  }
+  $("secretModal").classList.remove("hidden");
+}
+
+function renderLobby(st) {
+  $("lobbyMe").textContent = st.me ? st.me.name : (myName || tr("defaultPlayer"));
+  isReady = st.me ? !!st.me.ready : false;
+  $("btnReady").textContent = isReady ? tr("btnUnready") : tr("btnReady");
+  const box = $("lobbyPlayers");
+  box.innerHTML = "";
+  (st.players || []).forEach((p, idx) => {
+    const div = document.createElement("div");
+    div.className = "p-item" + (st.me && p.name === st.me.name ? " me" : "");
+    div.innerHTML = `<span>#${idx + 1} ${esc(p.name)}</span><span style="color:${p.ready ? 'var(--green)' : 'var(--amber)'}">${p.ready ? tr("readyTag") : tr("waitTag")}</span>`;
+    box.appendChild(div);
+  });
+}
+
+function invSignature(inv, extra) {
+  return JSON.stringify((inv || []).map(x => (x && x.item_id) || 0)) + "|" + extra;
+}
+
+function renderGame(st) {
+  const me = st.me;
+  if (!me) return;
+
+  const hpVis = !!me.hp_visible;
+  const hpSig = hpVis ? String(me.hp) : "hidden";
+  if (hpSig !== lastHpSig) {
+    lastHpSig = hpSig;
+    $("gMyHp").innerHTML = renderMyHpBolts(me.hp, hpVis);
+  }
+
+  const isMyTurn = st.current_turn_socket === me.socket && me.has_turn && me.hp > 0;
+  const isGrabbing = !!me.is_grabbing_items && me.hp > 0;
+  const isHoldingShotgun = !!me.is_holding_shotgun && isMyTurn;
+  const isJammer = !!me.is_viewing_jammer && isMyTurn;
+  const isStealing = !!me.is_stealing_item && isMyTurn;
+  const canNormalTurn = isMyTurn && !isHoldingShotgun && !isJammer && !isStealing && !isGrabbing && !me.is_interacting_with_item;
+
+  const badge = $("gPhaseBadge");
+  const topbar = $("topbar");
+  topbar.className = "topbar";
+  if (hpVis && me.hp <= 0) {
+    badge.className = "badge dead"; badge.textContent = tr("badgeDead");
+  } else if (isGrabbing) {
+    badge.className = "badge grab"; badge.textContent = tr("badgeGrab");
+    topbar.classList.add("grab");
+  } else if (isHoldingShotgun) {
+    badge.className = "badge dead"; badge.textContent = tr("badgeFire");
+    topbar.classList.add("danger");
+  } else if (isMyTurn) {
+    badge.className = "badge turn"; badge.textContent = tr("badgeTurn");
+    topbar.classList.add("my-turn");
+  } else {
+    badge.className = "badge wait"; badge.textContent = me.is_jammed ? tr("badgeJammed") : tr("badgeWait");
+  }
+
+  $("panelGrab").classList.toggle("hidden", !isGrabbing);
+  $("panelShotgun").classList.toggle("hidden", !isHoldingShotgun);
+  $("panelJammer").classList.toggle("hidden", !isJammer);
+  $("panelAdrenaline").classList.toggle("hidden", !isStealing);
+  $("panelTurn").classList.toggle("hidden", !canNormalTurn);
+  const isWaitScreen = !isGrabbing && !isHoldingShotgun && !isJammer && !isStealing && !canNormalTurn;
+  $("panelWait").classList.toggle("hidden", !isWaitScreen);
+
+  if (isGrabbing) {
+    $("grabCounter").textContent = `${me.items_grabbed || 0}/${st.items_to_grab || 0}`;
+    const holding = !!me.is_holding_item_to_place;
+    $("grabStepTake").classList.toggle("hidden", holding);
+    $("grabStepPlace").classList.toggle("hidden", !holding);
+    if (holding) {
+      const info = getItemInfo(me.held_item_id);
+      $("heldCard").innerHTML = `${iconHtml(me.held_item_id, true)}<div><div style="font-weight:700;font-size:16px;">${esc(info.name)}</div><div class="muted">${esc(info.desc)}</div></div>`;
+      const gsig = invSignature(me.inventory, "place|" + curLang);
+      if (gsig !== lastGrabGridSig) {
+        lastGrabGridSig = gsig;
+        renderGrid($("grabGrid"), me.inventory, "place", -1, null);
+      }
+    } else {
+      lastGrabGridSig = "";
+    }
+    return;
+  }
+
+  if (isHoldingShotgun) {
+    const tbox = $("shotgunTargets");
+    tbox.innerHTML = "";
+    const targets = (st.players || []).filter(p => p.hp > 0);
+    targets.sort((a, b) => (a.socket === me.socket ? -1 : (b.socket === me.socket ? 1 : a.socket - b.socket)));
+    targets.forEach(t => {
+      const btn = document.createElement("button");
+      const isSelf = t.socket === me.socket;
+      const picked = aimedTargetSocket === t.socket;
+      btn.className = "target-btn" + (picked ? " picked" : "");
+      btn.innerHTML = `<span>${isSelf ? esc(tr("targetSelf")) : esc(t.name)}</span>`;
+      btn.onclick = () => {
+        aimedTargetSocket = t.socket;
+        sendMsg({ type: "aim", target_socket: t.socket });
+        renderGame(lastState);
+      };
+      tbox.appendChild(btn);
+    });
+    const shootBtn = $("btnShootConfirm");
+    const pickedTarget = targets.find(t => t.socket === aimedTargetSocket);
+    shootBtn.disabled = !pickedTarget;
+    shootBtn.textContent = pickedTarget
+      ? (pickedTarget.socket === me.socket ? tr("shootSelf") : tr("shootTarget", { name: pickedTarget.name }))
+      : tr("pickTarget");
+    return;
+  }
+
+  if (isJammer) {
+    const jbox = $("jammerTargets");
+    jbox.innerHTML = "";
+    const targets = (st.players || []).filter(p => p.hp > 0 && p.socket !== me.socket && !p.is_jammed);
+    targets.forEach(t => {
+      const btn = document.createElement("button");
+      btn.className = "target-btn";
+      btn.innerHTML = `<span>${esc(tr("jammerPrefix", { name: t.name }))}</span>`;
+      btn.onclick = () => sendMsg({ type: "jammer_target", target_socket: t.socket });
+      jbox.appendChild(btn);
+    });
+    return;
+  }
+
+  if (isStealing) {
+    renderAdrenaline(st, me);
+    return;
+  }
+
+  if (canNormalTurn) {
+    updateItemActionBar(me);
+    const invalidArr = me.invalid_item_ids || [];
+    const sig = invSignature(me.inventory, "use:" + selectedSlot + "|" + curLang + "|" + JSON.stringify(invalidArr));
+    if (sig !== lastMyGridSig) {
+      lastMyGridSig = sig;
+      renderGrid($("myGrid"), me.inventory, "use", me.socket, null, new Set(invalidArr));
+    }
+    return;
+  }
+
+  selectedSlot = -1;
+  stealTabSocket = -1;
+  stealPick = null;
+  lastMyGridSig = "";
+  lastGrabGridSig = "";
+  lastStealSig = "";
+  updateItemActionBar(null);
+  updateStealActionBar();
+
+  $("panelLook").classList.toggle("hidden", me.hp <= 0 || isMyTurn);
+
+  const gplist = $("gamePlayers");
+  gplist.innerHTML = "";
+  (st.players || []).forEach(p => {
+    const div = document.createElement("div");
+    let cls = "p-item";
+    if (p.socket === me.socket) cls += " me";
+    if (p.socket === st.current_turn_socket && p.hp > 0) cls += " turn";
+    if (p.hp <= 0) cls += " dead";
+    div.className = cls;
+    let statusHtml = "";
+    if (p.hp <= 0) {
+      statusHtml = `<span class="muted" style="color:var(--red);">${esc(tr("badgeDead"))}</span>`;
+    } else if (p.socket === st.current_turn_socket) {
+      statusHtml = `<span style="color:var(--green);font-weight:700;">${esc(tr("playerTurnTag"))}</span>`;
+    } else if (p.is_jammed) {
+      statusHtml = `<span style="color:var(--amber);">${esc(tr("badgeJammed"))}</span>`;
+    }
+    div.innerHTML = `<span>${esc(p.name)}</span>${statusHtml}`;
+    gplist.appendChild(div);
+  });
+}
+
+function renderAdrenaline(st, me) {
+  const invalidArr = me.invalid_item_ids || [];
+  const invalidSet = new Set(invalidArr);
+  const opponents = (st.players || []).filter(p => p.socket !== me.socket).map(op => {
+    const stealCount = (op.inventory || []).filter(sl => sl && sl.item_id && sl.item_id !== 8 && !invalidSet.has(sl.item_id)).length;
+    return { op, stealCount };
+  }).filter(x => x.stealCount > 0);
+
+  if (opponents.length === 0) {
+    $("adrenalineTabs").innerHTML = "";
+    $("adrenalineGrid").innerHTML = `<div class="muted" style="grid-column:1/-1;text-align:center;">${esc(tr("noStealItems"))}</div>`;
+    stealPick = null;
+    updateStealActionBar();
+    return;
+  }
+
+  if (!opponents.some(x => x.op.socket === stealTabSocket)) {
+    stealTabSocket = opponents[0].op.socket;
+    stealPick = null;
+  }
+  const activeEntry = opponents.find(x => x.op.socket === stealTabSocket) || opponents[0];
+  if (stealPick) {
+    const sl = (activeEntry.op.inventory || [])[stealPick.idx];
+    if (!sl || !sl.item_id || sl.item_id === 8 || invalidSet.has(sl.item_id) || stealPick.socket !== activeEntry.op.socket) {
+      stealPick = null;
+    }
+  }
+  updateStealActionBar();
+
+  const ssig = curLang + "|" + opponents.map(x => `${x.op.socket}:${x.stealCount}`).join(",") + "|" + invSignature(activeEntry.op.inventory, `${activeEntry.op.socket}:${stealPick ? stealPick.idx : -1}:${JSON.stringify(invalidArr)}`);
+  if (ssig === lastStealSig) return;
+  lastStealSig = ssig;
+
+  const tabsBox = $("adrenalineTabs");
+  tabsBox.innerHTML = "";
+  opponents.forEach(({ op, stealCount }) => {
+    const b = document.createElement("button");
+    b.className = "opp-tab" + (op.socket === activeEntry.op.socket ? " active" : "");
+    b.textContent = `${op.name} (${stealCount})`;
+    b.onclick = () => {
+      stealTabSocket = op.socket;
+      stealPick = null;
+      lastStealSig = "";
+      updateStealActionBar();
+      sendMsg({ type: "hover_item", item_socket: -1, grid_index: -1 });
+      renderGame(lastState);
+    };
+    tabsBox.appendChild(b);
+  });
+
+  renderGrid($("adrenalineGrid"), activeEntry.op.inventory, "steal", activeEntry.op.socket, activeEntry.op.name, invalidSet);
+}
+
+function renderGrid(container, inv, mode, ownerSocket, ownerName, invalidSet) {
+  container.innerHTML = "";
+  for (let i = 0; i < 8; i++) {
+    const sl = inv && inv[i] ? inv[i] : null;
+    const hasItem = !!(sl && sl.item_id);
+    const isInvalid = hasItem && invalidSet && invalidSet.has(sl.item_id);
+    const div = document.createElement("div");
+    let cls = "slot";
+    let clickable = false;
+
+    if (mode === "place") {
+      cls += hasItem ? " filled disabled" : " selectable";
+      clickable = !hasItem;
+    } else if (mode === "use") {
+      cls += hasItem ? ((selectedSlot === i ? " selected" : " filled") + (isInvalid ? " invalid" : "")) : " disabled";
+      clickable = hasItem;
+    } else if (mode === "steal") {
+      const canSteal = hasItem && sl.item_id !== 8 && !isInvalid;
+      const isPicked = stealPick && stealPick.socket === ownerSocket && stealPick.idx === i;
+      cls += canSteal ? (isPicked ? " selected" : " selectable") : (hasItem ? " filled disabled" : " disabled");
+      clickable = canSteal;
+    } else {
+      cls += " disabled";
+    }
+
+    div.className = cls;
+    if (hasItem) {
+      const info = getItemInfo(sl.item_id);
+      div.innerHTML = `<span class="slot-num">${i + 1}</span>${iconHtml(sl.item_id, false)}<div class="slot-name">${esc(info.name)}</div>`;
+    } else {
+      div.innerHTML = `<span class="slot-num">${i + 1}</span><div class="muted">${mode === "place" ? "+" : "-"}</div>`;
+    }
+
+    if (clickable) {
+      div.onclick = () => {
+        if (mode === "place") {
+          sendMsg({ type: "place_item", grid_index: i });
+        } else if (mode === "use") {
+          selectedSlot = i;
+          lastMyGridSig = "";
+          updateItemActionBar(lastState ? lastState.me : null);
+          sendMsg({ type: "hover_item", item_socket: ownerSocket, grid_index: i });
+          if (lastState) renderGame(lastState);
+        } else if (mode === "steal") {
+          stealPick = { socket: ownerSocket, idx: i, item_id: sl.item_id, opName: ownerName || "" };
+          lastStealSig = "";
+          updateStealActionBar();
+          sendMsg({ type: "hover_item", item_socket: ownerSocket, grid_index: i });
+          if (lastState) renderGame(lastState);
+        }
+      };
+    }
+    container.appendChild(div);
+  }
+}
+
+function esc(s) {
+  return String(s || "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+connectWS();
+</script>
+</body>
+</html>
